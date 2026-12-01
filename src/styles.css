@@ -29,6 +29,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   transition: background-color .5s ease, color .5s ease;
+  /* very long words with no spaces (file paths, links, codes) break onto the next line
+     instead of making the page wider than the screen */
+  overflow-wrap: anywhere;
 }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
@@ -38,6 +41,8 @@ button { cursor: pointer; touch-action: manipulation; }
 /* ---------- Page shell ---------- */
 .page-wrap {
   position: relative;
+  /* safety net: the page can never be dragged sideways */
+  overflow-x: clip;
   max-width: var(--page-w);
   margin: 0 auto;
   min-height: 100dvh;
@@ -53,7 +58,7 @@ button { cursor: pointer; touch-action: manipulation; }
   padding: calc(14px + var(--safe-top)) 58px calc(120px + var(--safe-bottom)) 62px;
   display: flex; flex-direction: column; gap: 22px;
 }
-.page > * { flex-shrink: 0; }
+.page > * { flex-shrink: 0; min-width: 0; }
 
 @media (min-width: 900px) {
   body { background: color-mix(in srgb, var(--paper) 90%, var(--ink)); }
