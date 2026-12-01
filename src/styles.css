@@ -239,28 +239,34 @@ button { cursor: pointer; touch-action: manipulation; }
 
 /* ---------- Sheets / dialogs ---------- */
 .overlay {
-  position: fixed; left: 0; right: 0; z-index: 50; background: rgba(15, 14, 12, 0.38);
-  /* follow the visible area, so the iPhone keyboard never covers a pop-up */
-  top: var(--vv-top, 0px); height: var(--vv-h, 100dvh);
+  /* The dark cover always fills the whole screen. It never moves with the keyboard:
+     on iOS 26 the keyboard numbers can be off, and a moving cover left a strip of the
+     page showing between the pop-up and the keyboard. */
+  position: fixed; inset: 0; z-index: 50; background: rgba(15, 14, 12, 0.38);
   display: flex; align-items: flex-end; justify-content: center;
   animation: fadein .2s ease both;
 }
+/* small centred dialogs: centre them in the part of the screen above the keyboard */
+.overlay.center { align-items: center; padding: calc(20px + var(--vv-top, 0px)) 20px calc(20px + var(--kb, 0px)); }
 .sheet {
-  width: 100%; max-width: 640px; max-height: calc(var(--vv-h, 100dvh) - 12px);
+  /* The pop-up stays at the bottom. When the keyboard is open, space for it is added
+     inside the pop-up (padding), so its content scrolls up above the keyboard. */
+  width: 100%; max-width: 640px; max-height: calc(100% - var(--vv-top, 0px) - 12px);
   /* scrolls up and down only – never sideways, and no rubber-band gap at the top (iPhone) */
   overflow-y: auto; overflow-x: hidden; overscroll-behavior: none; touch-action: pan-y;
   background: var(--paper); color: var(--ink);
   border-radius: 22px 22px 0 0;
-  padding: 12px 20px calc(24px + var(--safe-bottom));
+  padding: 12px 20px calc(24px + var(--safe-bottom) + var(--kb, 0px));
   display: flex; flex-direction: column; gap: 14px;
   animation: slideup .35s cubic-bezier(.2,.8,.2,1) both;
 }
 .sheet > * { min-width: 0; }
-.sheet.full { height: calc(var(--vv-h, 100dvh) - 12px); }
+.sheet.full { height: calc(100% - var(--vv-top, 0px) - 12px); }
 @media (min-width: 900px) {
-  .overlay { align-items: center; }
-  .sheet { border-radius: 18px; padding-bottom: 24px; max-height: min(86dvh, calc(var(--vv-h, 100dvh) - 40px)); }
-  .sheet.full { height: 86dvh; }
+  /* big screens (computer, iPad): centred in the part above the keyboard */
+  .overlay { align-items: center; padding: var(--vv-top, 0px) 0 var(--kb, 0px); }
+  .sheet { border-radius: 18px; padding-bottom: 24px; max-height: min(86dvh, calc(100% - 40px)); }
+  .sheet.full { height: min(86dvh, calc(100% - 40px)); }
 }
 .grabber { align-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line); flex: 0 0 4px; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

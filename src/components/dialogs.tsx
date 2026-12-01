@@ -82,7 +82,7 @@ export function Dialogs() {
   const cancel = () => close(req.kind === 'confirm' ? false : null)
 
   return (
-    <div className="overlay" style={{ alignItems: 'center', zIndex: 90, padding: 20 }} onClick={cancel}>
+    <div className="overlay center" style={{ zIndex: 90 }} onClick={cancel}>
       <div
         role="alertdialog"
         aria-modal="true"
