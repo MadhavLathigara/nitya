@@ -2,7 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { addItem, defaultSpace, deleteItem, descendants, inSpace, updateItem, useItems } from '../lib/actions'
 import { downloadICS } from '../lib/calendar'
 import { fmtDay, todayStr } from '../lib/dates'
-import { isDue, memoryStrength, onLearned, onRevised } from '../lib/srs'
+import { isDue, memoryStrength, onLearned, onRevised, startRevision, stopRevision, wantsRevision } from '../lib/srs'
 import { LEARN_KINDS, type Item, type LearnKind } from '../lib/types'
 import { AUTO_FOCUS, confirmDelete, DateTimeInput, Icon, Sheet, SpacesBar, SpaceSelect, StarButton, TopBar, useApp, useBusy, useFab } from '../components/ui'
 
@@ -111,9 +111,9 @@ function LearnRow({ item, depth, onOpen }: { item: Item; depth: number; onOpen: 
           <span className="tiny muted">
             {kindLabel(item.kind)} · {statusLabel(item.status)}
             {item.date && item.status !== 'learned' ? ` · planned ${fmtDay(item.date)}` : ''}
-            {due ? '' : item.nextReview && item.status === 'learned' ? ` · review ${fmtDay(item.nextReview)}` : ''}
+            {due ? '' : item.nextReview && item.status === 'learned' && item.revise !== false ? ` · review ${fmtDay(item.nextReview)}` : ''}
           </span>
-          {item.status === 'learned' && (
+          {item.status === 'learned' && !!item.nextReview && item.revise !== false && (
             <span className="row-flex" style={{ gap: 8, marginTop: 3 }}>
               <span className="memory" aria-label={`Memory ${Math.round(strength * 100)} percent`}>
                 <span style={{ width: `${strength * 100}%` }} />
@@ -147,6 +147,7 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
   const [minutes, setMinutes] = useState(item?.minutes ? String(item.minutes) : '')
   const [status, setStatus] = useState(item?.status ?? 'tolearn')
   const [starred, setStarred] = useState(!!item?.starred)
+  const [revise, setRevise] = useState(() => wantsRevision(item))
   // A topic can't be put inside itself or inside one of its own children (that would hide both).
   const inside = item ? descendants(all, item.id) : new Set<string>()
   const parents = all.filter((i) => (i.kind === 'field' || i.kind === 'subject') && i.id !== item?.id && !inside.has(i.id))
@@ -175,7 +176,12 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
       status,
       starred,
     }
-    if (status === 'learned' && item?.status !== 'learned') Object.assign(fields, onLearned())
+    const learnable = kind !== 'field' && kind !== 'subject'
+    const wantRevise = learnable && revise
+    fields.revise = learnable ? wantRevise : undefined
+    if (status === 'learned' && item?.status !== 'learned') Object.assign(fields, onLearned(wantRevise))
+    else if (status === 'learned' && wantRevise && !item?.nextReview) Object.assign(fields, startRevision())
+    else if (status === 'learned' && !wantRevise && item?.nextReview) Object.assign(fields, stopRevision())
     if (status !== 'learned' && item?.status === 'learned') Object.assign(fields, { learnedAt: undefined, nextReview: undefined, reviewStep: undefined, lastReviewed: undefined })
     closed.current = true
     if (item) await updateItem(item.id, fields)
@@ -232,7 +238,21 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
           ))}
         </div>
       </div>
-      {item?.status === 'learned' && (
+      {kind !== 'field' && kind !== 'subject' && (
+        <div className="stack" style={{ gap: 4 }}>
+          <button type="button" aria-pressed={revise} className={'chip small' + (revise ? ' on' : '')} style={{ alignSelf: 'flex-start' }} onClick={() => setRevise(!revise)}>
+            {revise ? 'Revise this topic: on' : 'Revise this topic: off'}
+          </button>
+          <span className="tiny muted">
+            {revise
+              ? status === 'learned'
+                ? 'It comes back on Today to revise after 1, 3, 7, 14, 30 and 60 days.'
+                : 'When you mark it learned, it comes back on Today after 1, 3, 7… days.'
+              : 'Off: no revision reminders. Turn it on only if you want to revise this topic.'}
+          </span>
+        </div>
+      )}
+      {item?.status === 'learned' && status === 'learned' && revise && !!item.nextReview && (
         <div className="card row-flex" style={{ padding: 12, justifyContent: 'space-between' }}>
           <span className="small">
             {isDue(item, today) ? 'Due for revision now.' : `Next review: ${item.nextReview ? fmtDay(item.nextReview) : '—'}`}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { inSpace, spaceName, useItems } from '../../lib/actions'
-import { addDays, fmtDay, fmtTime, todayStr } from '../../lib/dates'
+import { addDays, dayOf, fmtDay, fmtTime, todayStr } from '../../lib/dates'
 import type { Item } from '../../lib/types'
 import { TaskSheet } from '../../components/TaskSheet'
 import { TaskRow } from '../../components/TaskRow'
@@ -24,7 +24,7 @@ export function Tasks({ onBack }: { onBack: () => void }) {
     { title: 'Upcoming', list: open.filter((t) => t.status !== 'someday' && t.date && t.date > today).sort(byTime) },
     { title: 'No date', list: open.filter((t) => t.status !== 'someday' && !t.date).sort(byTime) },
     { title: 'Someday', list: open.filter((t) => t.status === 'someday').sort(byTime) },
-    { title: 'Done this week', list: all.filter((t) => t.status === 'done' && t.doneAt && todayStr(new Date(t.doneAt)) >= weekAgo).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)) },
+    { title: 'Done this week', list: all.filter((t) => t.status === 'done' && t.doneAt && dayOf(t.doneAt) >= weekAgo).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)) },
   ]
 
   return (

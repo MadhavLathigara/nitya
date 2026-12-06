@@ -40,6 +40,7 @@ export interface Item {
   source?: string // quotes
   image?: string // diagrams (data URL)
   learnedAt?: number
+  revise?: boolean // you chose to revise this topic (revision is off unless you turn it on)
   reviewStep?: number
   nextReview?: string // YYYY-MM-DD
   lastReviewed?: number

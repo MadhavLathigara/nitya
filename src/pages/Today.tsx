@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { inSpace, quoteOfDay, saveSettings, spaceName, toggleHabit, toggleTask, updateItem, useHabitLog, useHabits, useItems } from '../lib/actions'
-import { fmt24, fmtClock, fmtTime, hoursNow, parseTime, partOfDay, todayStr } from '../lib/dates'
-import { isDue, memoryStrength, onLearned, onRevised } from '../lib/srs'
+import { dayHour, dayHoursNow, dayOf, dayTimes, fmt24, fmtClock, fmtHour, fmtTime, partOfDay, todayStr } from '../lib/dates'
+import { isDue, memoryStrength, onLearned, onRevised, wantsRevision } from '../lib/srs'
 import { IDEA_STAGES, type Item } from '../lib/types'
 import { TaskSheet } from '../components/TaskSheet'
 import { TaskRow } from '../components/TaskRow'
@@ -18,8 +18,6 @@ interface TLEntry {
   list?: Item[]
 }
 
-const HOUR_START = 6
-const HOUR_END = 24
 
 export function Today() {
   const { settings, go, toast, openCapture } = useApp()
@@ -52,7 +50,7 @@ export function Today() {
   }
 
   const all = items ?? []
-  const doneToday = (i: Item) => !!i.doneAt && todayStr(new Date(i.doneAt)) === today
+  const doneToday = (i: Item) => !!i.doneAt && dayOf(i.doneAt) === today
 
   const todayTasks = useMemo(
     () =>
@@ -69,9 +67,9 @@ export function Today() {
   const mDone = morning.filter((h) => doneSet.has(h.id)).length
   const eDone = evening.filter((h) => doneSet.has(h.id)).length
 
-  const learnToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && i.date === today && (i.status !== 'learned' || (i.learnedAt && todayStr(new Date(i.learnedAt)) === today)))
+  const learnToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && i.date === today && (i.status !== 'learned' || (i.learnedAt && dayOf(i.learnedAt) === today)))
   const due = all.filter((i) => i.type === 'learn' && inSpace(i, space) && isDue(i, today))
-  const revisedToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && i.lastReviewed && todayStr(new Date(i.lastReviewed)) === today && i.learnedAt && todayStr(new Date(i.learnedAt)) !== today)
+  const revisedToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && i.lastReviewed && dayOf(i.lastReviewed) === today && i.learnedAt && dayOf(i.learnedAt) !== today)
 
   // ----- Build the timeline -----
   const entries: TLEntry[] = []
@@ -83,18 +81,22 @@ export function Today() {
     entries.push({ key: 'revise', kind: 'revise', time: settings.reviseTime, list: [...due, ...revisedToday], state: due.length === 0 ? 'done' : revisedToday.length ? 'part' : 'todo' })
   }
   if (evening.length) entries.push({ key: 'evening', kind: 'routine', part: 'evening', time: settings.eveningTime, state: st(eDone, evening.length) })
-  entries.sort((a, b) => (parseTime(a.time ?? '00:00') ?? 0) - (parseTime(b.time ?? '00:00') ?? 0))
+  // late-night times (after midnight, before your new day starts) go at the end, after Evening
+  entries.sort((a, b) => (dayHour(a.time ?? '00:00') ?? 0) - (dayHour(b.time ?? '00:00') ?? 0))
 
-  const h = hoursNow(now)
-  const nowIndex = entries.findIndex((e) => e.time !== null && (parseTime(e.time) ?? 0) > h)
+  const h = dayHoursNow(now)
+  const nowIndex = entries.findIndex((e) => e.time !== null && (dayHour(e.time) ?? 0) > h)
   const timeline: (TLEntry | 'now')[] = [...entries]
   timeline.splice(nowIndex === -1 ? entries.length : nowIndex, 0, 'now')
 
   // ----- Day progress -----
-  const frac = Math.max(0, Math.min(1, (h - HOUR_START) / (HOUR_END - HOUR_START)))
-  const pctOf = (t: string) => ((Math.max(HOUR_START, Math.min(HOUR_END, parseTime(t) ?? HOUR_START)) - HOUR_START) / (HOUR_END - HOUR_START)) * 100
-  const minsLeft = Math.max(0, Math.round((24 - h) * 60))
-  const leftText = h < HOUR_START ? 'Day starts at 6 am' : `${Math.floor(minsLeft / 60)} h ${minsLeft % 60} m left`
+  // The bar runs from your Morning time to your Evening time (Settings → Your day).
+  const { start: DAY_START, end: DAY_END } = dayTimes()
+  const span = DAY_END - DAY_START
+  const frac = Math.max(0, Math.min(1, (h - DAY_START) / span))
+  const pctOf = (t: string) => ((Math.max(DAY_START, Math.min(DAY_END, dayHour(t) ?? DAY_START)) - DAY_START) / span) * 100
+  const minsLeft = Math.max(0, Math.round((DAY_END - h) * 60))
+  const leftText = h < DAY_START ? `Day starts at ${fmtHour(DAY_START)}` : minsLeft === 0 ? 'Day is done' : `${minsLeft >= 60 ? `${Math.floor(minsLeft / 60)} h ` : ''}${minsLeft % 60} m left`
   const marks = entries.filter((e) => e.time)
   const tasksDone = todayTasks.filter((t) => t.status === 'done').length
   const learnTotal = learnToday.length + due.length + revisedToday.length
@@ -159,10 +161,10 @@ export function Today() {
             <span key={e.key} className={'mark markin' + (e.state === 'done' ? ' done' : '')} style={{ left: `${pctOf(e.time!)}%`, animationDelay: `${0.5 + i * 0.08}s` }} />
           ))}
           <span className="now" style={{ left: `${frac * 100}%` }} />
-          <span className="tick" style={{ left: '0%' }}>6 am</span>
-          <span className="tick mid" style={{ left: '33.33%', transform: 'translateX(-50%)' }}>Noon</span>
-          <span className="tick mid" style={{ left: '66.67%', transform: 'translateX(-50%)' }}>6 pm</span>
-          <span className="tick" style={{ left: '100%', transform: 'translateX(-100%)' }}>Midnight</span>
+          <span className="tick" style={{ left: '0%' }}>{fmtHour(DAY_START)}</span>
+          <span className="tick mid" style={{ left: '33.33%', transform: 'translateX(-50%)' }}>{fmtHour(DAY_START + span / 3)}</span>
+          <span className="tick mid" style={{ left: '66.67%', transform: 'translateX(-50%)' }}>{fmtHour(DAY_START + (2 * span) / 3)}</span>
+          <span className="tick" style={{ left: '100%', transform: 'translateX(-100%)' }}>{fmtHour(DAY_END)}</span>
         </div>
         <div className="grid-3" style={{ gap: 8, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
           <Stat value={`${tasksDone}/${todayTasks.length}`} label="Tasks done" />
@@ -222,10 +224,11 @@ export function Today() {
                   }}
                   onTask={onTask}
                   onLearn={async (it) => {
-                    await updateItem(it.id, it.status === 'learned' ? { status: 'tolearn', learnedAt: undefined, nextReview: undefined, reviewStep: undefined, lastReviewed: undefined } : onLearned())
+                    const rev = wantsRevision(it)
+                    await updateItem(it.id, it.status === 'learned' ? { status: 'tolearn', learnedAt: undefined, nextReview: undefined, reviewStep: undefined, lastReviewed: undefined } : onLearned(rev))
                     if (it.status !== 'learned') {
                       pulse(it.id)
-                      toast('Learned. First review tomorrow.')
+                      toast(rev ? 'Learned. First review tomorrow.' : 'Learned.')
                     }
                   }}
                   onRevise={async (it) => {

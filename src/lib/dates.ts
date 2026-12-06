@@ -1,6 +1,59 @@
 // Small date helpers. Dates are stored as local YYYY-MM-DD strings.
 
-export function todayStr(d = new Date()): string {
+// ----- Your day (Morning and Evening times from Settings) -----
+// If your Evening time is after midnight (e.g. 1:00 am), your day does not end at
+// midnight. The new day then starts halfway between Evening and Morning
+// (1:00 am and 7:00 am -> 4:00 am). Until then, "today" is still yesterday's date.
+let dayStartH = 7 // Morning
+let dayEndH = 22 // Evening (can be more than 24, e.g. 25 = 1:00 am next night)
+let rolloverH = 0 // when the date changes (0 = midnight)
+
+export function setDayTimes(morning?: string, evening?: string) {
+  const m = parseTime(morning) ?? 7
+  let e = parseTime(evening) ?? 22
+  if (e <= m) e += 24
+  dayStartH = m
+  dayEndH = e
+  rolloverH = e > 24 ? (e - 24 + m) / 2 : 0
+}
+
+export function dayTimes() {
+  return { start: dayStartH, end: dayEndH, rollover: rolloverH }
+}
+
+// A clock time placed on your day: times before the new-day point count as late night (24+).
+export function dayHour(t?: string | null): number | null {
+  const h = parseTime(t ?? undefined)
+  if (h === null) return null
+  return h < rolloverH ? h + 24 : h
+}
+
+// Now, on the same scale as dayHour.
+export function dayHoursNow(d = new Date()): number {
+  const h = d.getHours() + d.getMinutes() / 60
+  return h < rolloverH ? h + 24 : h
+}
+
+// The day a moment belongs to (e.g. a task ticked at 12:30 am still counts for the day before
+// when your evening is after midnight).
+export function dayOf(ts: number): string {
+  return todayStr(new Date(ts - rolloverH * 3600000))
+}
+
+// "7 am", "7:30 pm", "Noon", "Midnight"
+export function fmtHour(h: number): string {
+  const x = ((Math.round(h * 4) / 4) % 24 + 24) % 24
+  const hh = Math.floor(x)
+  const mm = Math.round((x - hh) * 60)
+  if (mm === 0 && hh === 12) return 'Noon'
+  if (mm === 0 && hh === 0) return 'Midnight'
+  const h12 = hh % 12 === 0 ? 12 : hh % 12
+  return `${h12}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${hh < 12 ? 'am' : 'pm'}`
+}
+
+// Today's date. With no argument this is YOUR day (see above); with a date it is that date.
+export function todayStr(d?: Date): string {
+  if (!d) d = new Date(Date.now() - rolloverH * 3600000)
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
@@ -80,7 +133,7 @@ export function fmtDay(dateStr: string): string {
 }
 
 export function fmtAgo(ts: number): string {
-  const diff = daysBetween(todayStr(new Date(ts)), todayStr())
+  const diff = daysBetween(dayOf(ts), todayStr())
   if (diff <= 0) return 'today'
   if (diff === 1) return 'yesterday'
   return `${diff} days ago`

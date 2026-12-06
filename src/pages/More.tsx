@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useItems } from '../lib/actions'
-import { todayStr } from '../lib/dates'
+import { dayOf, todayStr } from '../lib/dates'
 import { Icon, TopBar, useApp } from '../components/ui'
 import { Tasks } from './more/Tasks'
 import { Goals } from './more/Goals'
@@ -47,7 +47,7 @@ export function More() {
     goals: String(all.filter((i) => i.type === 'goal' && i.status !== 'done').length),
     diagrams: String(all.filter((i) => i.type === 'diagram').length),
     done: (() => {
-      const n = all.filter((i) => i.doneAt && todayStr(new Date(i.doneAt)) === today).length
+      const n = all.filter((i) => i.doneAt && dayOf(i.doneAt) === today).length
       return n ? `${n} today` : '0'
     })(),
   }

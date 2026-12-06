@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addItem, updateItem, useHabitLog, useHabits, useItems } from '../../lib/actions'
-import { addDays, daysBetween, fmtDay, startOfWeek, todayStr } from '../../lib/dates'
+import { addDays, dayOf, daysBetween, fmtDay, startOfWeek, todayStr } from '../../lib/dates'
 import { TopBar, useApp, useBusy } from '../../components/ui'
 
 export function Weekly({ onBack }: { onBack: () => void }) {
@@ -18,7 +18,7 @@ export function Weekly({ onBack }: { onBack: () => void }) {
   const [busy, run] = useBusy()
 
   const all = items ?? []
-  const inWeek = (ts?: number) => !!ts && todayStr(new Date(ts)) >= start
+  const inWeek = (ts?: number) => !!ts && dayOf(ts) >= start
   const tasksDone = all.filter((i) => i.type === 'task' && i.status === 'done' && inWeek(i.doneAt)).length
   const learned = all.filter((i) => i.type === 'learn' && inWeek(i.learnedAt)).length
   const revised = all.filter((i) => i.type === 'learn' && inWeek(i.lastReviewed) && i.lastReviewed !== i.learnedAt).length

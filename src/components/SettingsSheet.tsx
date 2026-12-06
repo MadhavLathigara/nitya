@@ -1,10 +1,12 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { getSettings, saveSettings } from '../lib/actions'
 import { exportJSON, exportMarkdown, importJSON, isPersisted, lastBackup, readBackup, requestPersist } from '../lib/backup'
 import { downloadICS } from '../lib/calendar'
 import { db } from '../lib/db'
-import { addDays, todayStr } from '../lib/dates'
+import { addDays, dayTimes, fmtHour, todayStr } from '../lib/dates'
 import { removeSampleData } from '../lib/seed'
+import { wantsRevision } from '../lib/srs'
 import { THEMES, type ThemeId } from '../lib/themes'
 import { askChoice, askConfirm, showAlert } from './dialogs'
 import { DateTimeInput, Icon, Sheet, useApp, useBusy } from './ui'
@@ -17,6 +19,7 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [newSpace, setNewSpace] = useState('')
   const backupAt = lastBackup()
   const [busy, run] = useBusy()
+  const revising = useLiveQuery(() => db.items.filter((i) => i.type === 'learn' && wantsRevision(i)).count(), []) ?? 0
 
   useEffect(() => {
     isPersisted().then(setPersisted)
@@ -170,6 +173,33 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
             <DateTimeInput type="time" value={settings.eveningTime} onChange={(v) => v && saveSettings({ eveningTime: v })} />
           </label>
         </div>
+        <span className="small muted">
+          {(() => {
+            const { start, end, rollover } = dayTimes()
+            return `Your day runs ${fmtHour(start)} → ${fmtHour(end)}${end > 24 ? ` (after midnight). A new day starts at ${fmtHour(rollover)}, so late-night work still counts for the same day` : ''}. Today's progress bar uses these times.`
+          })()}
+        </span>
+        <span className="small muted">
+          Revision is off unless you turn on "Revise this topic" in a learn topic.
+          {revising ? ` It is on for ${revising} topic${revising === 1 ? '' : 's'}.` : ''}
+        </span>
+        {revising > 0 && (
+          <button
+            type="button"
+            className="btn"
+            style={{ alignSelf: 'flex-start' }}
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                if (!(await askConfirm(`Stop revision for all ${revising} topics? They stay learned. You can turn it on again for any topic.`, { ok: 'Stop all' }))) return
+                const n = await db.items.filter((i) => i.type === 'learn' && wantsRevision(i)).modify({ revise: false, nextReview: undefined, reviewStep: undefined, updatedAt: Date.now() })
+                toast(`Revision turned off for ${n} topic${n === 1 ? '' : 's'}`)
+              })
+            }
+          >
+            Stop revising all topics
+          </button>
+        )}
       </section>
 
       <hr className="divider" />

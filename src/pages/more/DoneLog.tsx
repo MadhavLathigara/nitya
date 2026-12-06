@@ -1,5 +1,5 @@
 import { useItems } from '../../lib/actions'
-import { addDays, fmtDay, todayStr } from '../../lib/dates'
+import { addDays, dayOf, fmtDay, todayStr } from '../../lib/dates'
 import { TopBar } from '../../components/ui'
 
 interface Entry {
@@ -18,7 +18,7 @@ export function DoneLog({ onBack }: { onBack: () => void }) {
   for (const i of items ?? []) {
     const push = (at: number | undefined, label: string) => {
       if (!at) return
-      const day = todayStr(new Date(at))
+      const day = dayOf(at)
       if (day >= from) entries.push({ key: i.id + label, day, label, title: i.title, at })
     }
     if (i.type === 'task' && i.status === 'done') push(i.doneAt, 'Task')

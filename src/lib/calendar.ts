@@ -1,3 +1,4 @@
+import { addDays, dayHour } from './dates'
 import { saveFile } from './files'
 import type { Item } from './types'
 
@@ -63,6 +64,8 @@ export function buildICS(items: Item[]): string {
     const date = raw.date
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
     const it = { ...raw, date, time: raw.time && /^\d{2}:\d{2}$/.test(raw.time) ? raw.time : undefined }
+    // a late-night time (e.g. 1:00 am when your evening is after midnight) is on the next calendar day
+    if (it.time && (dayHour(it.time) ?? 0) >= 24) it.date = addDays(it.date, 1)
     const start = localDateTime(it.date, it.time)
     const prefix = it.type === 'learn' ? 'Learn: ' : ''
     lines.push('BEGIN:VEVENT', `UID:${it.id}@nitya`, `DTSTAMP:${now}`, `SUMMARY:${esc(prefix + it.title)}`)
