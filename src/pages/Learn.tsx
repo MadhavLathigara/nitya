@@ -19,9 +19,10 @@ const statusLabel = (s?: string) => (s === 'learned' ? 'Learned' : s === 'learni
 export function Learn() {
   const { settings, sub } = useApp()
   const items = useItems('learn')
-  const [filter, setFilter] = useState<Filter>('all')
+  // Today's "+ N more to revise" opens Learn on the Revise filter
+  const [filter, setFilter] = useState<Filter>(sub === 'filter:revise' ? 'revise' : 'all')
   const [space, setSpace] = useState(settings.activeSpace)
-  const [openId, setOpenId] = useState<string | null>(sub)
+  const [openId, setOpenId] = useState<string | null>(sub?.startsWith('filter:') ? null : sub)
   const today = todayStr()
   const openItem = openId && openId !== 'new' ? (items ?? []).find((i) => i.id === openId) : null
   const setOpen = (v: Item | 'new' | null) => setOpenId(v === null ? null : v === 'new' ? 'new' : v.id)

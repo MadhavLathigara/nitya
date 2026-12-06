@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { addItem, defaultSpace, deleteItem, spaceName, updateItem, useItems } from '../../lib/actions'
+import { db } from '../../lib/db'
 import { fmtDay } from '../../lib/dates'
 import type { Item } from '../../lib/types'
 import { AUTO_FOCUS, confirmDelete, DateTimeInput, Icon, Sheet, SpaceSelect, TopBar, useApp, useBusy, useFab } from '../../components/ui'
@@ -72,6 +73,7 @@ export function Goals({ onBack }: { onBack: () => void }) {
           <h2 className="h2" style={{ marginTop: -8 }}>
             {a.title}
           </h2>
+          {a.date && <span className="tiny muted">Target {fmtDay(a.date)}</span>}
           {goals
             .filter((g) => g.parentId === a.id)
             .map((g) => (
@@ -99,12 +101,14 @@ export function Goals({ onBack }: { onBack: () => void }) {
 }
 
 function GoalSheet({ edit, aims, onClose }: { edit: { item: Item | null; type: 'aim' | 'goal'; parentId?: string }; aims: Item[]; onClose: () => void }) {
-  const { settings } = useApp()
+  const { settings, toast } = useApp()
   const it = edit.item
   const [title, setTitle] = useState(it?.title ?? '')
   const [body, setBody] = useState(it?.body ?? '')
   const [parentId, setParentId] = useState(it?.parentId ?? edit.parentId ?? '')
-  const [date, setDate] = useState(it?.date ?? '')
+  const aimDate = (id: string) => aims.find((a) => a.id === id)?.date ?? ''
+  // A new goal starts with its aim's target date. You can change it.
+  const [date, setDate] = useState(it ? it.date ?? '' : aimDate(edit.parentId ?? ''))
   const [space, setSpace] = useState(() => it?.space ?? defaultSpace(settings))
   const [busy, run] = useBusy()
   const [done, setDone] = useState(it?.status === 'done')
@@ -115,8 +119,18 @@ function GoalSheet({ edit, aims, onClose }: { edit: { item: Item | null; type: '
       if (!title.trim()) return onClose()
       const fields: Partial<Item> = { title: title.trim(), body: body.trim() || undefined, space, parentId: isGoal ? parentId || undefined : undefined, date: isGoal ? date || undefined : undefined, status: isGoal ? (done ? 'done' : 'active') : undefined }
       if (isGoal) fields.doneAt = done ? (it?.status === 'done' ? it.doneAt ?? it.updatedAt : Date.now()) : undefined
+      if (!isGoal) fields.date = date || undefined
       if (it) await updateItem(it.id, fields)
       else await addItem(edit.type, fields)
+      // Aim date changed: goals that still follow the aim (same old date, or no date) move with it.
+      // Goals you gave their own date keep it.
+      if (!isGoal && it && (it.date ?? '') !== date) {
+        const old = it.date ?? ''
+        const n = await db.items
+          .filter((g) => g.type === 'goal' && g.parentId === it.id && g.status !== 'done' && (g.date ?? '') === old)
+          .modify({ date: date || undefined, updatedAt: Date.now() })
+        if (n) toast(`${n} goal${n === 1 ? '' : 's'} moved to the aim's new date`)
+      }
       onClose()
     })
 
@@ -130,7 +144,16 @@ function GoalSheet({ edit, aims, onClose }: { edit: { item: Item | null; type: '
         <div className="grid-2">
           <label className="field">
             <span>Under aim</span>
-            <select className="select" value={parentId} onChange={(e) => setParentId(e.target.value)}>
+            <select
+              className="select"
+              value={parentId}
+              onChange={(e) => {
+                const next = e.target.value
+                // still following the old aim's date (or no date)? then follow the new aim
+                if (!date || date === aimDate(parentId)) setDate(aimDate(next))
+                setParentId(next)
+              }}
+            >
               <option value="">No aim</option>
               {aims.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -141,9 +164,30 @@ function GoalSheet({ edit, aims, onClose }: { edit: { item: Item | null; type: '
           </label>
           <label className="field">
             <span>Target date</span>
-            <DateTimeInput type="date" value={date} onChange={setDate} />
+            <DateTimeInput type="date" value={date} onChange={setDate} label="Target date" />
           </label>
         </div>
+      )}
+      {isGoal && aimDate(parentId) && (
+        <span className="tiny muted" style={{ marginTop: -6 }}>
+          Aim's target: {fmtDay(aimDate(parentId))}
+          {date && date > aimDate(parentId) ? ' · this goal ends after the aim' : ''}
+          {date !== aimDate(parentId) && (
+            <>
+              {' · '}
+              <button type="button" className="link-btn" onClick={() => setDate(aimDate(parentId))}>
+                Use aim's date
+              </button>
+            </>
+          )}
+        </span>
+      )}
+      {!isGoal && (
+        <label className="field">
+          <span>Target date</span>
+          <DateTimeInput type="date" value={date} onChange={setDate} label="Target date" />
+          <span className="tiny muted">New goals under this aim start with this date.</span>
+        </label>
       )}
       <SpaceSelect value={space} onChange={setSpace} />
       <label className="field">

@@ -8,11 +8,14 @@ import { confirmDelete, Icon, Sheet, TopBar, useApp, useBusy, useFab } from '../
 export function Diagrams({ onBack }: { onBack: () => void }) {
   const { toast, settings } = useApp()
   const items = useItems('diagram')
-  const [view, setView] = useState<Item | null>(null)
+  // keep only the id: the open diagram is always read fresh, so a rename is never lost
+  const [viewId, setViewId] = useState<string | null>(null)
   const [sketch, setSketch] = useState<{ item: Item | null } | null>(null)
   useFab('New sketch', () => setSketch((cur) => cur ?? { item: null }))
   const fileRef = useRef<HTMLInputElement>(null)
   const list = (items ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt)
+  const view = viewId ? (items ?? []).find((i) => i.id === viewId) ?? null : null
+  const setView = (d: Item | null) => setViewId(d ? d.id : null)
 
   async function addPicture(file: File) {
     try {

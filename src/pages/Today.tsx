@@ -233,6 +233,7 @@ export function Today() {
                     pulse('revise')
                   }}
                   openLearn={(it) => go('learn', it.id)}
+                  openReviseList={() => go('learn', 'filter:revise')}
                 />
               </div>
             ),
@@ -325,6 +326,7 @@ function TimelineCard(props: {
   onLearn: (t: Item) => void
   onRevise: (t: Item) => void
   openLearn: (t: Item) => void
+  openReviseList: () => void
 }) {
   const { entry: e } = props
   const today = todayStr()
@@ -401,8 +403,9 @@ function TimelineCard(props: {
       </div>
     )
   }
-  // revise
-  const list = e.list ?? []
+  // revise: topics still due come first; only 4 fit, the rest are one tap away
+  const list = [...(e.list ?? [])].sort((a, b) => Number(isDue(b, today)) - Number(isDue(a, today)))
+  const hidden = list.length - 4
   return (
     <div className="card stack" style={{ padding: '12px 14px', gap: 4, borderRadius: 12 }}>
       <div className="row-flex" style={{ justifyContent: 'space-between' }}>
@@ -433,7 +436,11 @@ function TimelineCard(props: {
           </div>
         )
       })}
-      {list.length > 4 && <span className="tiny muted">+{list.length - 4} more in Learn</span>}
+      {hidden > 0 && (
+        <button type="button" className="link-btn" style={{ alignSelf: 'flex-start', margin: '2px 0 -4px' }} onClick={props.openReviseList}>
+          + {hidden} more to revise
+        </button>
+      )}
     </div>
   )
 }

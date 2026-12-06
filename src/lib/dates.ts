@@ -74,7 +74,9 @@ export function fmtDay(dateStr: string): string {
   if (diff === 1) return 'Tomorrow'
   if (diff === -1) return 'Yesterday'
   const [y, m, d] = dateStr.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  // show the year when it is not this year (a 2027 target must not look like this year)
+  const sameYear = y === Number(today.slice(0, 4))
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function fmtAgo(ts: number): string {

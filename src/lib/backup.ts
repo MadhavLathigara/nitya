@@ -41,11 +41,26 @@ export async function exportMarkdown() {
     list.forEach((i) => lines.push(fmt(i)))
     lines.push('')
   }
-  section('Tasks', by('task'), (i) => `- [${i.status === 'done' ? 'x' : ' '}] ${i.title}${i.date ? ` (${i.date})` : ''}${i.starred ? ' ★' : ''}`)
-  section('Learning', by('learn'), (i) => `- ${i.title} — ${i.kind}, ${i.status}${i.starred ? ' ★' : ''}`)
-  section('Ideas', by('idea'), (i) => `- ${i.kind === 'idea' ? '**' + i.title + '**' : '  ' + i.title} (${i.kind})`)
-  section('Goals', [...by('aim'), ...by('goal')], (i) => `- ${i.type === 'aim' ? 'Aim' : 'Goal'}: ${i.title}`)
-  section('Quotes', by('quote'), (i) => `> ${i.title}\n> — ${i.author ?? 'Unknown'}\n`)
+  const STATUS: Record<string, string> = { tolearn: 'to learn', learning: 'learning', learned: 'learned' }
+  const KIND: Record<string, string> = { field: 'Field', subject: 'Subject', topic: 'Topic', short: 'Short topic', tool: 'Tool / App' }
+  const nameOf = (id?: string) => items.find((x) => x.id === id)?.title
+  section('Inbox', by('inbox'), (i) => `- ${i.title}`)
+  section('Tasks', by('task'), (i) => `- [${i.status === 'done' ? 'x' : ' '}] ${i.title}${i.date ? ` (${i.date}${i.time ? ' ' + i.time : ''})` : i.status === 'someday' ? ' (someday)' : ''}${i.starred ? ' ★' : ''}`)
+  section('Learning', by('learn'), (i) => {
+    const where = nameOf(i.parentId)
+    const goal = nameOf(i.goalId)
+    return `- ${i.title} — ${KIND[i.kind ?? ''] ?? i.kind}, ${STATUS[i.status ?? ''] ?? i.status}${where ? `, in ${where}` : ''}${goal ? `, goal: ${goal}` : ''}${i.starred ? ' ★' : ''}`
+  })
+  section('Ideas', by('idea'), (i) => (i.kind === 'idea' ? `- **${i.title}** (${i.status ?? 'seed'})` : i.kind === 'feature' ? `  - ${i.title}` : `    - option: ${i.title}`))
+  // aims with their goals under them, then goals without an aim
+  const aims = by('aim')
+  const goals = by('goal')
+  const goalLine = (g: Item, pad: string) => `${pad}- Goal: ${g.title}${g.date ? ` (target ${g.date})` : ''}${g.status === 'done' ? ' ✓ reached' : ''}`
+  const goalLines: Item[] = []
+  for (const a of aims) goalLines.push(a, ...goals.filter((g) => g.parentId === a.id))
+  goalLines.push(...goals.filter((g) => !aims.some((a) => a.id === g.parentId)))
+  section('Goals', goalLines, (i) => (i.type === 'aim' ? `- Aim: ${i.title}${i.date ? ` (target ${i.date})` : ''}` : goalLine(i, aims.some((a) => a.id === i.parentId) ? '  ' : '')))
+  section('Quotes', by('quote'), (i) => `> ${i.title}\n> — ${i.author ?? 'Unknown'}${i.source ? `, ${i.source}` : ''}\n`)
   for (const n of by('note')) {
     lines.push(`## Note: ${n.title || 'Untitled'}`, '', n.body ?? '', '')
   }
