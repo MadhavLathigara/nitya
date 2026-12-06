@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
 import { todayStr } from './dates'
+import { toggleDayFields } from './repeat'
 import { normalizeTheme } from './themes'
 import { DEFAULT_SETTINGS, type Item, type ItemType, type Settings } from './types'
 
@@ -107,6 +108,13 @@ export function quoteOfDay(all: Item[], today = todayStr()): Item | null {
 }
 
 export async function toggleTask(item: Item) {
+  // daily task: tick / untick today only
+  if (item.repeat === 'daily' && item.status !== 'done') {
+    const day = todayStr()
+    const on = !item.doneDays?.includes(day)
+    await updateItem(item.id, toggleDayFields(item, day))
+    return on
+  }
   const done = item.status === 'done'
   await updateItem(item.id, done ? { status: 'todo', doneAt: undefined } : { status: 'done', doneAt: Date.now() })
   return !done

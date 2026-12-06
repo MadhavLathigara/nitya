@@ -2,6 +2,8 @@ import { useRef, useState, type ReactNode } from 'react'
 import { addItem, defaultSpace, deleteItem, descendants, inSpace, updateItem, useItems } from '../lib/actions'
 import { downloadICS } from '../lib/calendar'
 import { fmtDay, todayStr } from '../lib/dates'
+import { activeOn, isDaily, isFinished, repeatText } from '../lib/repeat'
+import { RepeatFields } from '../components/RepeatFields'
 import { isDue, memoryStrength, onLearned, onRevised, startRevision, stopRevision, wantsRevision } from '../lib/srs'
 import { LEARN_KINDS, type Item, type LearnKind } from '../lib/types'
 import { AUTO_FOCUS, confirmDelete, DateTimeInput, Icon, Sheet, SpacesBar, SpaceSelect, StarButton, TopBar, useApp, useBusy, useFab } from '../components/ui'
@@ -32,7 +34,7 @@ export function Learn() {
   const dueCount = all.filter((i) => isDue(i, today)).length
 
   let flat: Item[] | null = null
-  if (filter === 'today') flat = all.filter((i) => i.date === today || isDue(i, today))
+  if (filter === 'today') flat = all.filter((i) => (isDaily(i) && !isFinished(i) ? activeOn(i, today) : i.date === today) || isDue(i, today))
   if (filter === 'revise') flat = all.filter((i) => isDue(i, today)).sort((a, b) => (a.nextReview ?? '').localeCompare(b.nextReview ?? ''))
   if (filter === 'important') flat = all.filter((i) => i.starred)
 
@@ -110,7 +112,7 @@ function LearnRow({ item, depth, onOpen }: { item: Item; depth: number; onOpen: 
           </span>
           <span className="tiny muted">
             {kindLabel(item.kind)} · {statusLabel(item.status)}
-            {item.date && item.status !== 'learned' ? ` · planned ${fmtDay(item.date)}` : ''}
+            {isDaily(item) && item.status !== 'learned' ? ` · ${repeatText(item)}` : item.date && item.status !== 'learned' ? ` · planned ${fmtDay(item.date)}` : ''}
             {due ? '' : item.nextReview && item.status === 'learned' && item.revise !== false ? ` · review ${fmtDay(item.nextReview)}` : ''}
           </span>
           {item.status === 'learned' && !!item.nextReview && item.revise !== false && (
@@ -148,6 +150,9 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
   const [status, setStatus] = useState(item?.status ?? 'tolearn')
   const [starred, setStarred] = useState(!!item?.starred)
   const [revise, setRevise] = useState(() => wantsRevision(item))
+  const [repeat, setRepeat] = useState(item?.repeat === 'daily')
+  const [until, setUntil] = useState(item?.repeatUntil ?? '')
+  const goalDate = (id: string) => (goals ?? []).find((g) => g.id === id)?.date
   // A topic can't be put inside itself or inside one of its own children (that would hide both).
   const inside = item ? descendants(all, item.id) : new Set<string>()
   const parents = all.filter((i) => (i.kind === 'field' || i.kind === 'subject') && i.id !== item?.id && !inside.has(i.id))
@@ -175,6 +180,18 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
       minutes: mins > 0 ? Math.min(mins, 1440) : undefined,
       status,
       starred,
+    }
+    const dailyOn = canLinkGoal && repeat
+    fields.repeat = dailyOn ? 'daily' : undefined
+    fields.repeatUntil = undefined
+    if (dailyOn) {
+      if (!fields.date) fields.date = today
+      let end = until
+      if (end && end < fields.date) {
+        end = fields.date
+        toast('The last day was before the start day, so it is now the start day')
+      }
+      fields.repeatUntil = end || undefined
     }
     const learnable = kind !== 'field' && kind !== 'subject'
     const wantRevise = learnable && revise
@@ -217,7 +234,14 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
       {canLinkGoal && (
         <label className="field">
           <span>Part of a goal</span>
-          <select className="select" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+          <select
+            className="select"
+            value={goalId}
+            onChange={(e) => {
+              if (repeat && (!until || until === goalDate(goalId)) && goalDate(e.target.value)) setUntil(goalDate(e.target.value)!)
+              setGoalId(e.target.value)
+            }}
+          >
             <option value="">No goal</option>
             {goalChoices.map((g) => (
               <option key={g.id} value={g.id}>
@@ -272,14 +296,32 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
       )}
       <div className="grid-2">
         <label className="field">
-          <span>Plan for day</span>
+          <span>{repeat && canLinkGoal ? 'Start day' : 'Plan for day'}</span>
           <DateTimeInput type="date" value={date} onChange={setDate} />
         </label>
         <label className="field">
-          <span>Time</span>
+          <span>{repeat && canLinkGoal ? 'Time each day' : 'Time'}</span>
           <DateTimeInput type="time" value={time} onChange={setTime} />
         </label>
       </div>
+      {canLinkGoal && (
+        <RepeatFields
+          on={repeat}
+          onToggle={() => {
+            if (!repeat) {
+              if (!date) setDate(today)
+              if (!until && goalDate(goalId)) setUntil(goalDate(goalId)!)
+            }
+            setRepeat(!repeat)
+          }}
+          start={date}
+          until={until}
+          setUntil={setUntil}
+          goalDate={goalDate(goalId)}
+          what="topic"
+        />
+      )}
+      {item && isDaily(item) && <span className="tiny muted">{status === 'learned' ? 'Learned: it no longer shows on Today.' : repeatText(item) + '. Mark it Learned when you are done for good.'}</span>}
       <div className="grid-2">
         <label className="field">
           <span>Minutes</span>

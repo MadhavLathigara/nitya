@@ -65,7 +65,8 @@ export function buildICS(items: Item[]): string {
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue
     const it = { ...raw, date, time: raw.time && /^\d{2}:\d{2}$/.test(raw.time) ? raw.time : undefined }
     // a late-night time (e.g. 1:00 am when your evening is after midnight) is on the next calendar day
-    if (it.time && (dayHour(it.time) ?? 0) >= 24) it.date = addDays(it.date, 1)
+    const late = !!it.time && (dayHour(it.time) ?? 0) >= 24
+    if (late) it.date = addDays(it.date, 1)
     const start = localDateTime(it.date, it.time)
     const prefix = it.type === 'learn' ? 'Learn: ' : ''
     lines.push('BEGIN:VEVENT', `UID:${it.id}@nitya`, `DTSTAMP:${now}`, `SUMMARY:${esc(prefix + it.title)}`)
@@ -73,6 +74,11 @@ export function buildICS(items: Item[]): string {
       lines.push(`DTSTART;VALUE=DATE:${start.value}`, `DTEND;VALUE=DATE:${nextDay(it.date)}`)
     } else {
       lines.push(`DTSTART:${start.value}`, `DTEND:${addMinutes(it.date, it.time!, it.minutes ?? 30)}`)
+    }
+    // daily task / topic: one repeating event (RRULE). UNTIL uses the same local time style as the start.
+    if (it.repeat === 'daily' && (it.type === 'task' || it.type === 'learn')) {
+      const last = it.repeatUntil && /^\d{4}-\d{2}-\d{2}$/.test(it.repeatUntil) ? (late ? addDays(it.repeatUntil, 1) : it.repeatUntil).replace(/-/g, '') : ''
+      lines.push(`RRULE:FREQ=DAILY${last ? `;UNTIL=${last}${start.allDay ? '' : 'T235959'}` : ''}`)
     }
     if (it.body) lines.push(`DESCRIPTION:${esc(it.body.slice(0, 500))}`)
     lines.push('END:VEVENT')

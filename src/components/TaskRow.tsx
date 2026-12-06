@@ -1,17 +1,20 @@
 import { toggleTask, updateItem } from '../lib/actions'
+import { doneOn, isDaily } from '../lib/repeat'
 import type { Item } from '../lib/types'
 import { Check, StarButton } from './ui'
 
 // One task line: tap the box to tick it, tap the text to open details, tap the star for "important".
 export function TaskRow({ task, meta, warn, onEdit, onDone }: { task: Item; meta: string; warn?: string; onEdit: () => void; onDone?: (nowDone: boolean) => void }) {
-  const done = task.status === 'done'
+  // a daily task is ticked for today only; it comes back tomorrow
+  const daily = isDaily(task) && task.status !== 'done'
+  const done = daily ? doneOn(task) : task.status === 'done'
   return (
     <div className="list-row" style={{ gap: 8 }}>
       <button
         type="button"
         className="star-btn"
         style={{ marginLeft: -12, marginRight: 0 }}
-        aria-label={`${done ? 'Mark not done' : 'Mark done'}: ${task.title}`}
+        aria-label={`${done ? 'Mark not done' : 'Mark done'}${daily ? ' today' : ''}: ${task.title}`}
         onClick={async () => {
           const nowDone = await toggleTask(task)
           onDone?.(nowDone)

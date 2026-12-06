@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { inSpace, quoteOfDay, saveSettings, spaceName, toggleHabit, toggleTask, updateItem, useHabitLog, useHabits, useItems } from '../lib/actions'
 import { dayHour, dayHoursNow, dayOf, dayTimes, fmt24, fmtClock, fmtHour, fmtTime, partOfDay, todayStr } from '../lib/dates'
+import { activeOn, doneOn, isDaily, isFinished, toggleDayFields } from '../lib/repeat'
 import { isDue, memoryStrength, onLearned, onRevised, wantsRevision } from '../lib/srs'
 import { IDEA_STAGES, type Item } from '../lib/types'
 import { TaskSheet } from '../components/TaskSheet'
@@ -51,12 +52,15 @@ export function Today() {
 
   const all = items ?? []
   const doneToday = (i: Item) => !!i.doneAt && dayOf(i.doneAt) === today
+  // a daily item that is still running counts as done when you ticked it today
+  const runningDaily = (i: Item) => isDaily(i) && !isFinished(i)
+  const tickedToday = (i: Item) => (runningDaily(i) ? doneOn(i, today) : i.type === 'task' ? i.status === 'done' : i.status === 'learned')
 
   const todayTasks = useMemo(
     () =>
       all
-        .filter((i) => i.type === 'task' && inSpace(i, space) && i.status !== 'someday' && !!i.date && i.date <= today && (i.status !== 'done' || doneToday(i)))
-        .sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done') || Number(!!b.starred) - Number(!!a.starred) || (a.time ?? '99').localeCompare(b.time ?? '99')),
+        .filter((i) => i.type === 'task' && inSpace(i, space) && (runningDaily(i) ? activeOn(i, today) : i.status !== 'someday' && !!i.date && i.date <= today && (i.status !== 'done' || doneToday(i))))
+        .sort((a, b) => Number(tickedToday(a)) - Number(tickedToday(b)) || Number(!!b.starred) - Number(!!a.starred) || (a.time ?? '99').localeCompare(b.time ?? '99')),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all, space, today],
   )
@@ -67,7 +71,7 @@ export function Today() {
   const mDone = morning.filter((h) => doneSet.has(h.id)).length
   const eDone = evening.filter((h) => doneSet.has(h.id)).length
 
-  const learnToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && i.date === today && (i.status !== 'learned' || (i.learnedAt && dayOf(i.learnedAt) === today)))
+  const learnToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && (runningDaily(i) ? activeOn(i, today) : i.date === today && (i.status !== 'learned' || (i.learnedAt && dayOf(i.learnedAt) === today))))
   const due = all.filter((i) => i.type === 'learn' && inSpace(i, space) && isDue(i, today))
   const revisedToday = all.filter((i) => i.type === 'learn' && inSpace(i, space) && i.lastReviewed && dayOf(i.lastReviewed) === today && i.learnedAt && dayOf(i.learnedAt) !== today)
 
@@ -75,8 +79,8 @@ export function Today() {
   const entries: TLEntry[] = []
   const st = (done: number, total: number): TLEntry['state'] => (total > 0 && done === total ? 'done' : done > 0 ? 'part' : 'todo')
   if (morning.length) entries.push({ key: 'morning', kind: 'routine', part: 'morning', time: settings.morningTime, state: st(mDone, morning.length) })
-  todayTasks.filter((t) => t.time).forEach((t) => entries.push({ key: t.id, kind: 'task', time: t.time!, item: t, state: t.status === 'done' ? 'done' : 'todo' }))
-  learnToday.forEach((l) => entries.push({ key: l.id, kind: 'learn', time: l.time ?? null, item: l, state: l.status === 'learned' ? 'done' : 'todo' }))
+  todayTasks.filter((t) => t.time).forEach((t) => entries.push({ key: t.id, kind: 'task', time: t.time!, item: t, state: tickedToday(t) ? 'done' : 'todo' }))
+  learnToday.forEach((l) => entries.push({ key: l.id, kind: 'learn', time: l.time ?? null, item: l, state: tickedToday(l) ? 'done' : 'todo' }))
   if (due.length || revisedToday.length) {
     entries.push({ key: 'revise', kind: 'revise', time: settings.reviseTime, list: [...due, ...revisedToday], state: due.length === 0 ? 'done' : revisedToday.length ? 'part' : 'todo' })
   }
@@ -98,9 +102,9 @@ export function Today() {
   const minsLeft = Math.max(0, Math.round((DAY_END - h) * 60))
   const leftText = h < DAY_START ? `Day starts at ${fmtHour(DAY_START)}` : minsLeft === 0 ? 'Day is done' : `${minsLeft >= 60 ? `${Math.floor(minsLeft / 60)} h ` : ''}${minsLeft % 60} m left`
   const marks = entries.filter((e) => e.time)
-  const tasksDone = todayTasks.filter((t) => t.status === 'done').length
+  const tasksDone = todayTasks.filter(tickedToday).length
   const learnTotal = learnToday.length + due.length + revisedToday.length
-  const learnDone = learnToday.filter((l) => l.status === 'learned').length + revisedToday.length
+  const learnDone = learnToday.filter(tickedToday).length + revisedToday.length
 
   // ----- Idea + quote -----
   const idea = all
@@ -182,8 +186,8 @@ export function Today() {
           <TaskRow
             key={t.id}
             task={t}
-            warn={t.date && t.date < today && t.status !== 'done' ? 'Overdue' : undefined}
-            meta={(t.time ? fmtTime(t.time) + ' · ' : '') + spaceName(settings, t.space)}
+            warn={!runningDaily(t) && t.date && t.date < today && t.status !== 'done' ? 'Overdue' : undefined}
+            meta={(runningDaily(t) ? 'Daily · ' : '') + (t.time ? fmtTime(t.time) + ' · ' : '') + spaceName(settings, t.space)}
             onEdit={() => setEditTask(t)}
             onDone={(d) => d && pulse(t.id)}
           />
@@ -224,6 +228,15 @@ export function Today() {
                   }}
                   onTask={onTask}
                   onLearn={async (it) => {
+                    if (runningDaily(it)) {
+                      const on = !doneOn(it, today)
+                      await updateItem(it.id, toggleDayFields(it, today))
+                      if (on) {
+                        pulse(it.id)
+                        toast('Done for today. See you tomorrow.')
+                      }
+                      return
+                    }
                     const rev = wantsRevision(it)
                     await updateItem(it.id, it.status === 'learned' ? { status: 'tolearn', learnedAt: undefined, nextReview: undefined, reviewStep: undefined, lastReviewed: undefined } : onLearned(rev))
                     if (it.status !== 'learned') {
@@ -367,12 +380,13 @@ function TimelineCard(props: {
   }
   if (e.kind === 'task' && e.item) {
     const t = e.item
-    const done = t.status === 'done'
+    const daily = isDaily(t) && !isFinished(t)
+    const done = daily ? doneOn(t, today) : t.status === 'done'
     return (
       <div className="card stack" style={{ padding: '12px 14px', gap: 6, borderRadius: 12 }}>
         <div className="row-flex" style={{ justifyContent: 'space-between' }}>
-          <span className="label">Task</span>
-          <span className="tiny muted">{done ? 'Done' : 'Planned'}</span>
+          <span className="label">{daily ? 'Task · daily' : 'Task'}</span>
+          <span className="tiny muted">{done ? (daily ? 'Done today' : 'Done') : daily ? 'Every day' : 'Planned'}</span>
         </div>
         <button type="button" className="row-btn" style={{ minHeight: 44 }} onClick={() => props.onTask(t)}>
           <Check on={done} />
@@ -385,11 +399,12 @@ function TimelineCard(props: {
   }
   if (e.kind === 'learn' && e.item) {
     const l = e.item
-    const learned = l.status === 'learned'
+    const daily = isDaily(l) && !isFinished(l)
+    const learned = daily ? doneOn(l, today) : l.status === 'learned'
     return (
       <div className="card stack" style={{ padding: '12px 14px', gap: 8, borderRadius: 12 }}>
         <div className="row-flex" style={{ justifyContent: 'space-between' }}>
-          <span className="label">Learn</span>
+          <span className="label">{daily ? 'Learn · daily' : 'Learn'}</span>
           <span className="tiny muted">{l.minutes ? `${l.minutes} min` : ''}</span>
         </div>
         <button type="button" className="h3" style={{ fontSize: 17, border: 0, background: 'none', padding: 0, textAlign: 'left' }} onClick={() => props.openLearn(l)}>
@@ -401,7 +416,7 @@ function TimelineCard(props: {
               <path className="draw" d="M2.5 7.5 L5.8 10.5 L11.5 3.8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           )}
-          {learned ? 'Learned' : 'Mark as learned'}
+          {daily ? (learned ? 'Done today' : 'Mark done today') : learned ? 'Learned' : 'Mark as learned'}
         </button>
       </div>
     )

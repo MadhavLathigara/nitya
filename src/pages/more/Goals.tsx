@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { addItem, defaultSpace, deleteItem, spaceName, updateItem, useItems } from '../../lib/actions'
 import { db } from '../../lib/db'
 import { fmtDay } from '../../lib/dates'
+import { daysDone, goalShare, isDaily, totalDays } from '../../lib/repeat'
 import type { Item } from '../../lib/types'
 import { AUTO_FOCUS, confirmDelete, DateTimeInput, Icon, Sheet, SpaceSelect, TopBar, useApp, useBusy, useFab } from '../../components/ui'
 
 // Aim = a big life direction. Goal = something concrete under an aim.
 // A goal's progress comes from the tasks and learn topics linked to it
-// ("Part of a goal" on a task or a learn topic): done tasks + learned topics ÷ all linked.
+// ("Part of a goal" on a task or a learn topic). Each one counts 1 when done / learned.
+// A daily one counts the share of its days you ticked (e.g. 30 of 120 days = 0.25).
 export function Goals({ onBack }: { onBack: () => void }) {
   const { settings } = useApp()
   const items = useItems()
@@ -22,12 +24,23 @@ export function Goals({ onBack }: { onBack: () => void }) {
 
   function GoalRow({ g }: { g: Item }) {
     const linked = tasks.filter((t) => t.parentId === g.id)
-    const done = linked.filter((t) => t.status === 'done').length
     const lt = topics.filter((t) => t.goalId === g.id)
-    const learned = lt.filter((t) => t.status === 'learned').length
+    // daily items fill the goal day by day (days ticked ÷ all their days)
+    const oneOff = linked.filter((t) => !isDaily(t))
+    const oneOffTopics = lt.filter((t) => !isDaily(t))
+    const dailies = [...linked, ...lt].filter(isDaily)
+    const done = oneOff.filter((t) => t.status === 'done').length
+    const learned = oneOffTopics.filter((t) => t.status === 'learned').length
     const total = linked.length + lt.length
-    const pct = g.status === 'done' ? 100 : total ? Math.round(((done + learned) / total) * 100) : 0
-    const parts = [linked.length ? `${done} of ${linked.length} tasks done` : '', lt.length ? `${learned} of ${lt.length} topics learned` : ''].filter(Boolean)
+    const share = [...linked, ...lt].reduce((sum, i) => sum + goalShare(i), 0)
+    const pct = g.status === 'done' ? 100 : total ? Math.round((share / total) * 100) : 0
+    const dDone = dailies.reduce((s, i) => s + daysDone(i), 0)
+    const dTotal = dailies.every((i) => totalDays(i)) ? dailies.reduce((s, i) => s + (totalDays(i) ?? 0), 0) : 0
+    const parts = [
+      oneOff.length ? `${done} of ${oneOff.length} tasks done` : '',
+      oneOffTopics.length ? `${learned} of ${oneOffTopics.length} topics learned` : '',
+      dailies.length ? (dTotal ? `daily: ${dDone} of ${dTotal} days` : `daily: ${dDone} days done`) : '',
+    ].filter(Boolean)
     return (
       <button type="button" className="stack" style={{ gap: 6, padding: '12px 0', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left', width: '100%' }} onClick={() => setEdit({ item: g, type: 'goal' })}>
         <span className="row-flex" style={{ justifyContent: 'space-between' }}>

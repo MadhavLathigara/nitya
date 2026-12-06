@@ -1,5 +1,6 @@
 import { useItems } from '../../lib/actions'
 import { addDays, dayOf, fmtDay, todayStr } from '../../lib/dates'
+import { doneDaysBetween, isDaily } from '../../lib/repeat'
 import { TopBar } from '../../components/ui'
 
 interface Entry {
@@ -21,7 +22,12 @@ export function DoneLog({ onBack }: { onBack: () => void }) {
       const day = dayOf(at)
       if (day >= from) entries.push({ key: i.id + label, day, label, title: i.title, at })
     }
-    if (i.type === 'task' && i.status === 'done') push(i.doneAt, 'Task')
+    if (i.type === 'task' && i.status === 'done') push(i.doneAt, isDaily(i) ? 'Daily task finished' : 'Task')
+    if (isDaily(i))
+      for (const d of doneDaysBetween(i, from)) {
+        const [y, m, dd] = d.split('-').map(Number)
+        entries.push({ key: i.id + d, day: d, label: i.type === 'task' ? 'Daily task' : 'Daily learning', title: i.title, at: new Date(y, m - 1, dd, 12).getTime() })
+      }
     if (i.type === 'learn' && i.learnedAt) push(i.learnedAt, 'Learned')
     if (i.type === 'learn' && i.lastReviewed && i.lastReviewed !== i.learnedAt) push(i.lastReviewed, 'Revised')
     if (i.type === 'idea' && i.status === 'launched') push(i.stageAt ?? i.updatedAt, 'Idea launched')

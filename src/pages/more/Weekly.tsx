@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addItem, updateItem, useHabitLog, useHabits, useItems } from '../../lib/actions'
 import { addDays, dayOf, daysBetween, fmtDay, startOfWeek, todayStr } from '../../lib/dates'
+import { doneDaysBetween, isDaily } from '../../lib/repeat'
 import { TopBar, useApp, useBusy } from '../../components/ui'
 
 export function Weekly({ onBack }: { onBack: () => void }) {
@@ -22,15 +23,16 @@ export function Weekly({ onBack }: { onBack: () => void }) {
   const tasksDone = all.filter((i) => i.type === 'task' && i.status === 'done' && inWeek(i.doneAt)).length
   const learned = all.filter((i) => i.type === 'learn' && inWeek(i.learnedAt)).length
   const revised = all.filter((i) => i.type === 'learn' && inWeek(i.lastReviewed) && i.lastReviewed !== i.learnedAt).length
+  const dailyTicks = all.filter(isDaily).reduce((s, i) => s + doneDaysBetween(i, start, today).length, 0)
   const ideasMoved = all.filter((i) => i.type === 'idea' && i.kind === 'idea' && inWeek(i.stageAt)).length
   const habitPossible = (habits ?? []).length * daysSoFar
   const habitDone = (logs ?? []).filter((l) => l.date >= start && l.date <= today).length
   const habitPct = habitPossible ? Math.round((habitDone / habitPossible) * 100) : 0
-  const open = all.filter((i) => i.type === 'task' && i.status === 'todo' && i.date && i.date <= today).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+  const open = all.filter((i) => i.type === 'task' && i.status === 'todo' && !isDaily(i) && i.date && i.date <= today).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
 
   const saveReview = () => run(doSaveReview)
   async function doSaveReview() {
-    const body = [`# Week of ${fmtDay(start)}`, '', `Tasks done: ${tasksDone} · Habits: ${habitPct}% · Learned: ${learned} · Revised: ${revised}`, '', '## Wins', wins || '-', '', '## What to improve', improve || '-', '', '## Focus for next week', focus || '-'].join('\n')
+    const body = [`# Week of ${fmtDay(start)}`, '', `Tasks done: ${tasksDone} · Daily ticks: ${dailyTicks} · Habits: ${habitPct}% · Learned: ${learned} · Revised: ${revised}`, '', '## Wins', wins || '-', '', '## What to improve', improve || '-', '', '## Focus for next week', focus || '-'].join('\n')
     await addItem('note', { title: `Week of ${fmtDay(start)}`, body, folder: 'Weekly reviews' })
     setWins('')
     setImprove('')
@@ -52,6 +54,7 @@ export function Weekly({ onBack }: { onBack: () => void }) {
           [String(learned), 'Topics learned'],
           [String(revised), 'Revisions'],
           [String(ideasMoved), 'Ideas moved forward'],
+          [String(dailyTicks), 'Daily ticks'],
         ].map(([v, l]) => (
           <div key={l} className="stack" style={{ gap: 2 }}>
             <span className="serif num" style={{ fontSize: 26, fontWeight: 500 }}>

@@ -66,7 +66,13 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
     const from = todayStr()
     const to = addDays(from, 30)
     const items = await db.items
-      .filter((i) => !!i.date && i.date >= from && i.date <= to && (i.type === 'task' ? i.status === 'todo' : i.type === 'learn' && i.status !== 'learned'))
+      .filter((i) => {
+        const open = i.type === 'task' ? i.status === 'todo' : i.type === 'learn' && i.status !== 'learned'
+        if (!open || !i.date) return false
+        // a daily item that is running in the next 30 days goes in as one repeating event
+        if (i.repeat === 'daily') return i.date <= to && (!i.repeatUntil || i.repeatUntil >= from)
+        return i.date >= from && i.date <= to
+      })
       .toArray()
     if (!items.length) {
       toast('Nothing planned in the next 30 days')

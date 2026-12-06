@@ -45,6 +45,9 @@ export interface Item {
   nextReview?: string // YYYY-MM-DD
   lastReviewed?: number
   doneAt?: number
+  repeat?: 'daily' // task or learn topic that shows on Today every day (from `date` to `repeatUntil`)
+  repeatUntil?: string // last day it repeats, YYYY-MM-DD (empty = no end)
+  doneDays?: string[] // days you ticked a daily task / topic, YYYY-MM-DD
   stageAt?: number
   archived?: boolean
   sample?: boolean // example data, removable in Settings

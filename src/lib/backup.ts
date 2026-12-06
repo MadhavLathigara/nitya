@@ -45,11 +45,12 @@ export async function exportMarkdown() {
   const KIND: Record<string, string> = { field: 'Field', subject: 'Subject', topic: 'Topic', short: 'Short topic', tool: 'Tool / App' }
   const nameOf = (id?: string) => items.find((x) => x.id === id)?.title
   section('Inbox', by('inbox'), (i) => `- ${i.title}`)
-  section('Tasks', by('task'), (i) => `- [${i.status === 'done' ? 'x' : ' '}] ${i.title}${i.date ? ` (${i.date}${i.time ? ' ' + i.time : ''})` : i.status === 'someday' ? ' (someday)' : ''}${i.starred ? ' ★' : ''}`)
+  const daily = (i: Item) => (i.repeat === 'daily' ? ` — daily from ${i.date ?? '?'}${i.repeatUntil ? ` until ${i.repeatUntil}` : ''}${i.time ? ` at ${i.time}` : ''}, ${(i.doneDays ?? []).length} days done` : '')
+  section('Tasks', by('task'), (i) => `- [${i.status === 'done' ? 'x' : ' '}] ${i.title}${i.repeat === 'daily' ? daily(i) : i.date ? ` (${i.date}${i.time ? ' ' + i.time : ''})` : i.status === 'someday' ? ' (someday)' : ''}${i.starred ? ' ★' : ''}`)
   section('Learning', by('learn'), (i) => {
     const where = nameOf(i.parentId)
     const goal = nameOf(i.goalId)
-    return `- ${i.title} — ${KIND[i.kind ?? ''] ?? i.kind}, ${STATUS[i.status ?? ''] ?? i.status}${where ? `, in ${where}` : ''}${goal ? `, goal: ${goal}` : ''}${i.starred ? ' ★' : ''}`
+    return `- ${i.title} — ${KIND[i.kind ?? ''] ?? i.kind}, ${STATUS[i.status ?? ''] ?? i.status}${where ? `, in ${where}` : ''}${goal ? `, goal: ${goal}` : ''}${daily(i)}${i.starred ? ' ★' : ''}`
   })
   section('Ideas', by('idea'), (i) => (i.kind === 'idea' ? `- **${i.title}** (${i.status ?? 'seed'})` : i.kind === 'feature' ? `  - ${i.title}` : `    - option: ${i.title}`))
   // aims with their goals under them, then goals without an aim
