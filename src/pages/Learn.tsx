@@ -132,6 +132,11 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
   const [title, setTitle] = useState(item?.title ?? '')
   const [kind, setKind] = useState<LearnKind>((item?.kind as LearnKind) ?? 'topic')
   const [parentId, setParentId] = useState(item?.parentId ?? '')
+  const [goalId, setGoalId] = useState(item?.goalId ?? '')
+  const goals = useItems('goal')
+  // goals you can link to: open ones, plus the one already linked (even if reached)
+  const goalChoices = (goals ?? []).filter((g) => g.status !== 'done' || g.id === item?.goalId).sort((a, b) => a.createdAt - b.createdAt)
+  const canLinkGoal = kind !== 'field' && kind !== 'subject' // fields and subjects are groups, not things you finish
   const [space, setSpace] = useState(() => item?.space ?? defaultSpace(settings))
   const [, run] = useBusy()
   const closed = useRef(false)
@@ -160,6 +165,7 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
       title: t,
       kind,
       parentId: parentId || undefined,
+      goalId: canLinkGoal ? goalId || undefined : undefined,
       space,
       body: body.trim() || undefined,
       date: date || undefined,
@@ -199,7 +205,22 @@ export function LearnSheet({ item, all, onClose }: { item: Item | null; all: Ite
             </option>
           ))}
         </select>
+        <span className="tiny muted">Where it sits in your Learn list (a Field or Subject).</span>
       </label>
+      {canLinkGoal && (
+        <label className="field">
+          <span>Part of a goal</span>
+          <select className="select" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+            <option value="">No goal</option>
+            {goalChoices.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.title}
+              </option>
+            ))}
+          </select>
+          <span className="tiny muted">{goalChoices.length ? 'Learning it moves the goal forward.' : 'Add goals in More → Goals & Aims.'}</span>
+        </label>
+      )}
       <div className="stack" style={{ gap: 6 }}>
         <span className="small muted">Status</span>
         <div className="row-flex wrap" style={{ gap: 6 }}>

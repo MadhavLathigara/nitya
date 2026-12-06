@@ -77,6 +77,8 @@ export async function deleteItem(id: string, seen = new Set<string>()) {
     if (owned) await deleteItem(c.id, seen)
     else await db.items.update(c.id, { parentId: undefined, updatedAt: Date.now() })
   }
+  // learn topics linked to a deleted goal just lose the link
+  if (parent.type === 'goal') await db.items.filter((i) => i.goalId === id).modify({ goalId: undefined, updatedAt: Date.now() })
   await db.items.delete(id)
 }
 

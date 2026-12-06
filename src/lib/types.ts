@@ -28,6 +28,7 @@ export interface Item {
   status?: string // meaning depends on type (see above)
   kind?: string // learn: LearnKind, idea: IdeaKind, diagram: DiagramKind
   parentId?: string // learning tree, idea tree, goal → aim, task → goal
+  goalId?: string // learn topic → the goal it helps with (separate from its place in the Learn tree)
   starred?: boolean // "IMP"
   pinned?: boolean // notes
   folder?: string // notes
