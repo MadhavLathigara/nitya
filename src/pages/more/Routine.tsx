@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { db, newId } from '../../lib/db'
 import { toggleHabit, useHabitLog, useHabits } from '../../lib/actions'
-import { addDays, todayStr } from '../../lib/dates'
+import { addDays, fmtTime, todayStr } from '../../lib/dates'
 import type { Habit, HabitLog } from '../../lib/types'
 import { confirmDelete, Icon, TopBar, useApp, useBusy } from '../../components/ui'
 
@@ -44,7 +44,7 @@ export function Routine({ onBack }: { onBack: () => void }) {
       <div className="stack" style={{ gap: 6 }}>
         <h1 className="h1">Routine</h1>
         <span className="small muted">
-          Morning at {settings.morningTime}, evening at {settings.eveningTime}. Change times in Settings.
+          Morning at {fmtTime(settings.morningTime)}, evening at {fmtTime(settings.eveningTime)}. Change times in Settings.
         </span>
       </div>
       {(['morning', 'evening'] as const).map((part) => {

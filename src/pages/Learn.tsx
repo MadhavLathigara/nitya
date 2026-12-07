@@ -86,7 +86,7 @@ export function Learn() {
       </section>
 
       <p className="tiny muted" style={{ margin: 0 }}>
-        Learned topics come back for revision after 1, 3, 7, 14, 30 and 60 days. The thin bar shows how fresh each topic still is.
+        Topics with "Revise this topic" on come back for revision after 1, 3, 7, 14, 30 and 60 days. The thin bar shows how fresh each one still is. Daily topics show on Today every day until their last day.
       </p>
 
       {(openId === 'new' || openItem) && <LearnSheet key={openId} item={openItem ?? null} all={items ?? []} onClose={() => setOpen(null)} />}

@@ -165,6 +165,20 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <hr className="divider" />
       <section className="stack" style={{ gap: 10 }}>
         <span className="label">Your day</span>
+        <div className="row-flex wrap" style={{ gap: 8 }} role="group" aria-label="Time format">
+          <span className="small muted">Time format</span>
+          {(['12', '24'] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={(settings.timeFormat ?? '12') === f}
+              className={'chip small' + ((settings.timeFormat ?? '12') === f ? ' on' : '')}
+              onClick={() => saveSettings({ timeFormat: f })}
+            >
+              {f === '12' ? '12-hour (7:30 pm)' : '24-hour (19:30)'}
+            </button>
+          ))}
+        </div>
         <div className="grid-times">
           <label className="field">
             <span>Morning</span>

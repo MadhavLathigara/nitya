@@ -82,7 +82,7 @@ export function Notes() {
         </section>
       )}
       <section className="stack">
-        {pinned.length > 0 && (
+        {pinned.length > 0 && rest.length > 0 && (
           <span className="label" style={{ paddingBottom: 6, borderBottom: '1px solid var(--line)' }}>
             Notes
           </span>
@@ -367,7 +367,8 @@ function renderNote(body: string, onCheck: (i: number) => void): ReactNode {
         </span>,
       )
     } else if (l.trim()) out.push(<p key={i}>{inline(l)}</p>)
-    else out.push(<div key={i} style={{ height: 8 }} />)
+    // an empty line stays a full empty line, the same as while writing
+    else out.push(<div key={i} className="note-gap" aria-hidden="true" />)
   })
   flush()
   return out

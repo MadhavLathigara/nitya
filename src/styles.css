@@ -60,15 +60,11 @@ button { cursor: pointer; touch-action: manipulation; }
 }
 .page > * { flex-shrink: 0; min-width: 0; }
 
+/* Wide screens (Windows, iPad): the notebook fills the whole window.
+   The right gutter (96px) keeps the side tabs and the + button off the text. */
 @media (min-width: 900px) {
-  body { background: color-mix(in srgb, var(--paper) 90%, var(--ink)); }
-  .page-wrap {
-    margin: 28px auto;
-    min-height: calc(100dvh - 56px);
-    border-radius: 18px;
-    box-shadow: 0 1px 2px var(--shadow), 0 20px 60px rgba(0, 0, 0, 0.12);
-  }
-  .page { padding-right: 48px; padding-left: 78px; }
+  .page-wrap { max-width: none; }
+  .page { padding-right: 96px; padding-left: 78px; }
   .margin-line { left: 58px; }
 }
 
@@ -78,9 +74,6 @@ button { cursor: pointer; touch-action: manipulation; }
   --tabs-top: calc(min(150px, 18dvh) + var(--safe-top));
   position: fixed; top: var(--tabs-top); right: 0; z-index: 20;
   display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
-}
-@media (min-width: 900px) {
-  .side-tabs { right: calc(50% - var(--page-w) / 2 - 50px); }
 }
 .side-tab {
   width: 44px; padding: 0; border: 0;
@@ -92,9 +85,7 @@ button { cursor: pointer; touch-action: manipulation; }
   font-size: 12px; font-weight: 600;
   transition: width .3s cubic-bezier(.2,.8,.2,1), background-color .3s, color .3s;
 }
-@media (min-width: 900px) { .side-tab { border-radius: 0 10px 10px 0; box-shadow: 2px 2px 6px rgba(40, 30, 10, 0.12); } }
 .side-tab span { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .06em; }
-@media (min-width: 900px) { .side-tab span { transform: none; } }
 .side-tab[aria-current="page"] { width: 50px; background: var(--ink) !important; color: var(--paper); }
 
 /* ---------- Floating new-entry button ---------- */
@@ -107,7 +98,7 @@ button { cursor: pointer; touch-action: manipulation; }
   transition: transform .15s ease, background-color .5s;
 }
 .fab:active { transform: scale(.94); }
-@media (min-width: 900px) { .fab { right: calc(50% - var(--page-w) / 2 + 24px); bottom: 52px; } }
+@media (min-width: 900px) { .fab { right: 20px; bottom: 28px; } }
 /* very short screens (phone on its side): keep + clear of the tabs */
 @media (max-width: 899px) and (max-height: 520px) {
   .fab { right: 62px; }
@@ -317,6 +308,7 @@ button { cursor: pointer; touch-action: manipulation; }
 .tl-row { position: relative; padding: 6px 0 6px 62px; }
 @media (min-width: 900px) { .tl-row { padding-left: 78px; } }
 .tl-time { position: absolute; left: 0; top: 21px; width: 38px; text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-ampm { display: block; font-size: 9px; letter-spacing: .04em; line-height: 1.1; }
 @media (min-width: 900px) { .tl-time { width: 50px; } }
 .tl-node {
   position: absolute; left: 42px; top: 22px; width: 9px; height: 9px; border-radius: 50%;
@@ -363,8 +355,9 @@ button { cursor: pointer; touch-action: manipulation; }
 /* Notes */
 .note-body h1, .note-body h2 { font-family: var(--serif); font-weight: 500; margin: .6em 0 .3em; }
 .note-body h1 { font-size: 24px; } .note-body h2 { font-size: 19px; }
-.note-body p { margin: .4em 0; }
-.note-body ul { margin: .3em 0; padding-left: 1.2em; }
+.note-body p { margin: 0; white-space: pre-wrap; min-height: 1.6em; }
+.note-body .note-gap { height: 1.6em; }
+.note-body ul { margin: 0; padding-left: 1.2em; }
 .note-check { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; border: 0; background: none; text-align: left; width: 100%; }
 
 /* Sketch canvas */

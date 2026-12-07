@@ -40,11 +40,18 @@ export function dayOf(ts: number): string {
   return todayStr(new Date(ts - rolloverH * 3600000))
 }
 
-// "7 am", "7:30 pm", "Noon", "Midnight"
+// ----- 12-hour or 24-hour times (Settings → Your day → Time format) -----
+let use24 = false
+export function setTimeFormat(f?: string) {
+  use24 = f === '24'
+}
+
+// 12-hour: "7 am", "7:30 pm", "Noon", "Midnight". 24-hour: "7:00", "19:30", "12:00", "0:00".
 export function fmtHour(h: number): string {
   const x = ((Math.round(h * 4) / 4) % 24 + 24) % 24
   const hh = Math.floor(x)
   const mm = Math.round((x - hh) * 60)
+  if (use24) return `${hh}:${String(mm).padStart(2, '0')}`
   if (mm === 0 && hh === 12) return 'Noon'
   if (mm === 0 && hh === 0) return 'Midnight'
   const h12 = hh % 12 === 0 ? 12 : hh % 12
@@ -86,29 +93,25 @@ export function hoursNow(d = new Date()): number {
   return d.getHours() + d.getMinutes() / 60
 }
 
-export function fmtTime(t?: string): string {
+// Split a time into the number part and am/pm ("7:30" + "pm", or "19:30" + "" in 24-hour).
+export function timeParts(t?: string): [string, string] {
   const h = parseTime(t)
-  if (h === null) return ''
+  if (h === null) return ['', '']
   const hh = Math.floor(h)
   const mm = Math.round((h - hh) * 60)
+  if (use24) return [`${hh}:${String(mm).padStart(2, '0')}`, '']
   const h12 = hh % 12 === 0 ? 12 : hh % 12
-  return `${h12}:${String(mm).padStart(2, '0')}`
+  return [`${h12}:${String(mm).padStart(2, '0')}`, hh < 12 ? 'am' : 'pm']
 }
 
-// 24-hour time without a leading zero, e.g. 7:00, 13:30 (used in the timeline margin)
-export function fmt24(t?: string): string {
-  const h = parseTime(t)
-  if (h === null) return ''
-  const hh = Math.floor(h)
-  const mm = Math.round((h - hh) * 60)
-  return `${hh}:${String(mm).padStart(2, '0')}`
+// "7:30 pm" (12-hour) or "19:30" (24-hour)
+export function fmtTime(t?: string): string {
+  const [n, ap] = timeParts(t)
+  return ap ? `${n} ${ap}` : n
 }
 
 export function fmtClock(d = new Date()): string {
-  const h = d.getHours()
-  const m = d.getMinutes()
-  const h12 = h % 12 === 0 ? 12 : h % 12
-  return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+  return fmtTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
 }
 
 export function partOfDay(d = new Date()): string {

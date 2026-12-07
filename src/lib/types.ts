@@ -81,6 +81,7 @@ export interface Settings {
   morningTime: string
   reviseTime: string
   eveningTime: string
+  timeFormat?: '12' | '24' // how times are shown (default 12-hour)
   activeSpace: string
   seeded: boolean
 }
@@ -102,6 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   eveningTime: '22:00',
   activeSpace: 'all',
   seeded: false,
+  timeFormat: '12',
 }
 
 export const LEARN_KINDS: { id: LearnKind; label: string }[] = [

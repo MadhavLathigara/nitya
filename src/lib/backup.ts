@@ -52,6 +52,7 @@ export async function exportMarkdown() {
     const goal = nameOf(i.goalId)
     return `- ${i.title} — ${KIND[i.kind ?? ''] ?? i.kind}, ${STATUS[i.status ?? ''] ?? i.status}${where ? `, in ${where}` : ''}${goal ? `, goal: ${goal}` : ''}${daily(i)}${i.starred ? ' ★' : ''}`
   })
+  section('Diagrams & sketches (pictures are in the JSON backup)', by('diagram'), (i) => `- ${i.title || 'Untitled'} — ${i.kind === 'sketch' ? 'sketch' : 'picture'}, folder: ${i.folder || 'General'}`)
   section('Ideas', by('idea'), (i) => (i.kind === 'idea' ? `- **${i.title}** (${i.status ?? 'seed'})` : i.kind === 'feature' ? `  - ${i.title}` : `    - option: ${i.title}`))
   // aims with their goals under them, then goals without an aim
   const aims = by('aim')

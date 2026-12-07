@@ -4,7 +4,7 @@ import { SettingsSheet } from './components/SettingsSheet'
 import { Dialogs } from './components/dialogs'
 import { AppCtx, type AppCtxValue, type CaptureDefaults, type FabAction, Icon, type Tab } from './components/ui'
 import { useSettings } from './lib/actions'
-import { setDayTimes } from './lib/dates'
+import { setDayTimes, setTimeFormat } from './lib/dates'
 import { seedIfNeeded } from './lib/seed'
 import { applyTheme, TAB_COLORS, type ThemeId } from './lib/themes'
 import { Today } from './pages/Today'
@@ -26,7 +26,10 @@ const TABS: { id: Tab; label: string }[] = [
 export default function App() {
   const settings = useSettings()
   // Your day (Morning → Evening) must be known before any page works out "today".
-  if (settings) setDayTimes(settings.morningTime, settings.eveningTime)
+  if (settings) {
+    setDayTimes(settings.morningTime, settings.eveningTime)
+    setTimeFormat(settings.timeFormat)
+  }
   const [tab, setTab] = useState<Tab>(() => {
     const saved = sessionStorage.getItem('nitya-tab')
     return TABS.some((t) => t.id === saved) ? (saved as Tab) : 'today'

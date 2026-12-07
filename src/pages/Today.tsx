@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { inSpace, quoteOfDay, saveSettings, spaceName, toggleHabit, toggleTask, updateItem, useHabitLog, useHabits, useItems } from '../lib/actions'
-import { dayHour, dayHoursNow, dayOf, dayTimes, fmt24, fmtClock, fmtHour, fmtTime, partOfDay, todayStr } from '../lib/dates'
+import { dayHour, dayHoursNow, dayOf, dayTimes, fmtClock, fmtHour, fmtTime, partOfDay, timeParts, todayStr } from '../lib/dates'
 import { activeOn, doneOn, isDaily, isFinished, toggleDayFields } from '../lib/repeat'
 import { isDue, memoryStrength, onLearned, onRevised, wantsRevision } from '../lib/srs'
 import { IDEA_STAGES, type Item } from '../lib/types'
@@ -215,7 +215,10 @@ export function Today() {
               </div>
             ) : (
               <div key={e.key} className="tl-row">
-                <span className="tl-time">{e.time ? fmt24(e.time) : '—'}</span>
+                <span className="tl-time">
+                  {e.time ? timeParts(e.time)[0] : '—'}
+                  {e.time && timeParts(e.time)[1] && <span className="tl-ampm">{timeParts(e.time)[1]}</span>}
+                </span>
                 <span className={'tl-node ' + e.state}>{ripple === e.key && <span className="ripple" />}</span>
                 <TimelineCard
                   entry={e}
