@@ -208,7 +208,8 @@ button { cursor: pointer; touch-action: manipulation; }
 }
 .row-btn {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 52px;
-  padding: 0; border: 0; background: none; text-align: left;
+  /* room above and below each row, so rows never touch the lines between them */
+  padding: 12px 0; border: 0; background: none; text-align: left;
 }
 
 /* Checkbox */

@@ -107,8 +107,8 @@ function preview(n: Item) {
 function NoteRow({ note, onOpen }: { note: Item; onOpen: () => void }) {
   const p = preview(note)
   return (
-    <button type="button" className="list-row" style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left', padding: '10px 0' }} onClick={onOpen}>
-      <span className="grow stack" style={{ gap: 2 }}>
+    <button type="button" className="list-row" style={{ width: '100%', border: 0, borderBottom: '1px solid var(--line)', background: 'none', textAlign: 'left', padding: '14px 0' }} onClick={onOpen}>
+      <span className="grow stack" style={{ gap: 4 }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>{p.title}</span>
         <span className="small muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           <span className="num">{fmtAgo(note.updatedAt)}</span> · {p.rest}

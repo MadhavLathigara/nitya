@@ -106,7 +106,7 @@ function LearnRow({ item, depth, onOpen }: { item: Item; depth: number; onOpen: 
   return (
     <div className="list-row" style={{ paddingLeft: depth * 16 }}>
       <button type="button" className="row-btn" onClick={onOpen}>
-        <span className="grow stack" style={{ gap: 2 }}>
+        <span className="grow stack" style={{ gap: 4 }}>
           <span className={big ? 'serif' : ''} style={{ fontSize: big ? 18 : 15, fontWeight: big ? 500 : 400 }}>
             {item.title}
           </span>
@@ -116,7 +116,7 @@ function LearnRow({ item, depth, onOpen }: { item: Item; depth: number; onOpen: 
             {due ? '' : item.nextReview && item.status === 'learned' && item.revise !== false ? ` · review ${fmtDay(item.nextReview)}` : ''}
           </span>
           {item.status === 'learned' && !!item.nextReview && item.revise !== false && (
-            <span className="row-flex" style={{ gap: 8, marginTop: 3 }}>
+            <span className="row-flex" style={{ gap: 8, marginTop: 2 }}>
               <span className="memory" aria-label={`Memory ${Math.round(strength * 100)} percent`}>
                 <span style={{ width: `${strength * 100}%` }} />
               </span>
