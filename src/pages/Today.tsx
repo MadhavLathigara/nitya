@@ -20,6 +20,12 @@ interface TLEntry {
 }
 
 
+
+// Order in a list: by time in YOUR day (1:00 am after 11 pm when your evening is after midnight); no time last.
+function listTime(i: Item): number {
+  return i.time ? (dayHour(i.time) ?? 99) : 99
+}
+
 export function Today() {
   const { settings, go, toast, openCapture } = useApp()
   const items = useItems()
@@ -60,7 +66,7 @@ export function Today() {
     () =>
       all
         .filter((i) => i.type === 'task' && inSpace(i, space) && (runningDaily(i) ? activeOn(i, today) : i.status !== 'someday' && !!i.date && i.date <= today && (i.status !== 'done' || doneToday(i))))
-        .sort((a, b) => Number(tickedToday(a)) - Number(tickedToday(b)) || Number(!!b.starred) - Number(!!a.starred) || (a.time ?? '99').localeCompare(b.time ?? '99')),
+        .sort((a, b) => Number(tickedToday(a)) - Number(tickedToday(b)) || Number(!!b.starred) - Number(!!a.starred) || listTime(a) - listTime(b)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all, space, today],
   )
@@ -86,7 +92,9 @@ export function Today() {
   }
   if (evening.length) entries.push({ key: 'evening', kind: 'routine', part: 'evening', time: settings.eveningTime, state: st(eDone, evening.length) })
   // late-night times (after midnight, before your new day starts) go at the end, after Evening
-  entries.sort((a, b) => (dayHour(a.time ?? '00:00') ?? 0) - (dayHour(b.time ?? '00:00') ?? 0))
+  // things with no time ("any time today") go first; never mix them in with late-night times
+  const sortKey = (t: string | null) => (t ? (dayHour(t) ?? 0) : -1)
+  entries.sort((a, b) => sortKey(a.time) - sortKey(b.time))
 
   const h = dayHoursNow(now)
   const nowIndex = entries.findIndex((e) => e.time !== null && (dayHour(e.time) ?? 0) > h)
@@ -216,7 +224,8 @@ export function Today() {
             ) : (
               <div key={e.key} className="tl-row">
                 <span className="tl-time">
-                  {e.time ? timeParts(e.time)[0] : '—'}
+                  {e.time ? timeParts(e.time)[0] : 'Any'}
+                  {!e.time && <span className="tl-ampm">time</span>}
                   {e.time && timeParts(e.time)[1] && <span className="tl-ampm">{timeParts(e.time)[1]}</span>}
                 </span>
                 <span className={'tl-node ' + e.state}>{ripple === e.key && <span className="ripple" />}</span>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { inSpace, spaceName, useItems } from '../../lib/actions'
-import { addDays, dayOf, fmtDay, fmtTime, todayStr } from '../../lib/dates'
+import { addDays, dayHour, dayOf, fmtDay, fmtTime, todayStr } from '../../lib/dates'
 import { hasEnded, isDaily, repeatText } from '../../lib/repeat'
 import type { Item } from '../../lib/types'
 import { TaskSheet } from '../../components/TaskSheet'
@@ -19,7 +19,7 @@ export function Tasks({ onBack }: { onBack: () => void }) {
   const all = (items ?? []).filter((t) => inSpace(t, space))
   const open = all.filter((t) => t.status !== 'done' && !isDaily(t))
   const daily = all.filter((t) => t.status !== 'done' && isDaily(t))
-  const byTime = (a: Item, b: Item) => Number(!!b.starred) - Number(!!a.starred) || (a.date ?? '').localeCompare(b.date ?? '') || (a.time ?? '99').localeCompare(b.time ?? '99')
+  const byTime = (a: Item, b: Item) => Number(!!b.starred) - Number(!!a.starred) || (a.date ?? '').localeCompare(b.date ?? '') || (a.time ? dayHour(a.time) ?? 99 : 99) - (b.time ? dayHour(b.time) ?? 99 : 99)
   const groups: { title: string; list: Item[] }[] = [
     { title: 'Daily', list: daily.filter((t) => !hasEnded(t, today)).sort(byTime) },
     { title: 'Overdue', list: open.filter((t) => t.status !== 'someday' && t.date && t.date < today).sort(byTime) },
